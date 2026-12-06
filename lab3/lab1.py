@@ -87,77 +87,76 @@ def get_newton_poly_str(x, y, sym_x):
     return expand(poly)
 
 def estimate_error(x, x_star, df4, true_value, val_interp):
-    n = len(x)
+    all_points = x + [x_star]
+    min_x = min(all_points)
+    max_x = max(all_points)
+    M = max(abs(df4(min_x)), abs(df4(max_x)))
     omega = 1.0
     for xi in x:
         omega *= (x_star - xi)
     omega = abs(omega)
-    min_x, max_x = min(x), max(x)
-    M = 0.0
-    for i in range(1001):
-        xi = min_x + (max_x - min_x) * i / 1000
-        val = abs(df4(xi))
-        if val > M:
-            M = val
-    theoretical = (M / math.factorial(n)) * omega
+    n = len(x)
+    theoretical = M * omega / math.factorial(n)
     actual = abs(true_value - val_interp)
     return theoretical, M, omega, actual
 
 def plot_results(f, x_nodes, y_nodes, x_star, f_expr):
-    min_x = max(min(x_nodes) - 0.2, 0.01)
-    max_x = max(x_nodes) + 0.2
-    num_points = 400
-    x_plot = []
-    for i in range(num_points):
-        x_plot.append(min_x + (max_x - min_x) * i / (num_points - 1))
+    min_x = min(x_nodes)
+    max_x = max(x_nodes)
+    num_points = 500
+    x_plot = [min_x + (max_x - min_x) * i / (num_points - 1) for i in range(num_points)]
     y_plot_f = [f(val) for val in x_plot]
     y_plot_lag = [lagrange_interpolation(x_nodes, y_nodes, val) for val in x_plot]
     y_plot_new = [newton_interpolation(x_nodes, y_nodes, val) for val in x_plot]
     plt.figure(figsize=(10, 6))
-    plt.plot(x_plot, y_plot_f, 'k-', label='Исходная функция f(x)')
-    plt.plot(x_plot, y_plot_lag, 'r--', label='Многочлен Лагранжа')
-    plt.plot(x_plot, y_plot_new, 'b:', label='Многочлен Ньютона')
+    plt.plot(x_plot, y_plot_f, 'k-', linewidth=2, label='Исходная функция f(x)')
+    plt.plot(x_plot, y_plot_lag, 'r--', linewidth=1.8, label='Многочлен Лагранжа')
+    plt.plot(x_plot, y_plot_new, 'b:', linewidth=2, label='Многочлен Ньютона')
     plt.plot(x_nodes, y_nodes, 'go', markersize=8, label='Узлы интерполяции')
-    plt.plot(x_star, f(x_star), 'm*', markersize=12, label=f'Точка x* = {x_star}')
+    plt.axvline(x_star, color='magenta', linestyle='--', alpha=0.5)
+    plt.plot(x_star, f(x_star), 'm*', markersize=13, label=f'Точка x* = {x_star}')
     plt.title(f'Интерполяция функции {f_expr}')
     plt.xlabel('x')
     plt.ylabel('y')
+    plt.xlim(min_x, max_x)
+    plt.grid(True, alpha=0.5)
     plt.legend()
-    plt.grid(True)
+    plt.tight_layout()
     plt.show()
 
 def main():
     func_str, nodes_a, nodes_b, x_star = read_input('input1.txt')
     f, df4, expr, sym_x = prepare_funcs(func_str)
     print(f"Исходная функция: y = {expr}")
-    print(f"Заданная точка x* = {x_star}\n")
-    nodes = nodes_a
-    y_nodes = prepare_tables(f, nodes)
-    print("1. Исходные узлы интерполяции и значения функции:")
-    print(f"   {'xi':>8} | {'yi':>8}")
-    print("   " + "-" * 19)
-    for xi, yi in zip(nodes, y_nodes):
-        print(f"   {xi:8.2f} | {yi:8.4f}")
-    lag_poly = get_lagrange_poly_str(nodes, y_nodes, sym_x)
-    print(f"\n2. Интерполяционный многочлен Лагранжа:\n   L(x) = {lag_poly}")
-    F = get_divided_differences(nodes, y_nodes)
-    print_divided_differences_table(F, nodes)
-    new_poly = get_newton_poly_str(nodes, y_nodes, sym_x)
-    print(f"\n4. Интерполяционный многочлен Ньютона:\n   P(x) = {new_poly}")
-    val_lag = lagrange_interpolation(nodes, y_nodes, x_star)
-    val_new = newton_interpolation(nodes, y_nodes, x_star)
-    true_val = f(x_star)
-    print(f"\n5. Значение многочлена Лагранжа L(x*) = {val_lag:.8f}")
-    print(f"6. Значение многочлена Ньютона P(x*)  = {val_new:.8f}")
-    print(f"7. Точное значение функции f(x*)      = {true_val:.8f}")
-    th_err, M, omega, actual_err = estimate_error(nodes, x_star, df4, true_val, val_lag)
-    print(f"\n8. Погрешность интерполяции:")
-    print(f"   Фактическая: {actual_err:.4e}")
-    print(f"   Теоретическая оценка (по ф-ле 3.9): <= {th_err:.4e}")
-    diff_methods = abs(val_lag - val_new)
-    print(f"\n9. Разность между результатами (Лагранж - Ньютон): {diff_methods:.4e}")
-    print("\nПостроение графика...")
-    plot_results(f, nodes, y_nodes, x_star, expr)
+    print(f"Заданная точка x* = {x_star}")
+    for name, nodes in [("а", nodes_a), ("б", nodes_b)]:
+        print(f"\nНабор узлов {name}:")
+        y_nodes = prepare_tables(f, nodes)
+        print("\n1. Исходные узлы интерполяции и значения функции:")
+        print(f"   {'xi':>8} | {'yi':>8}")
+        print("   " + "-" * 19)
+        for xi, yi in zip(nodes, y_nodes):
+            print(f"   {xi:8.4f} | {yi:8.4f}")
+        lag_poly = get_lagrange_poly_str(nodes, y_nodes, sym_x)
+        print(f"\n2. Интерполяционный многочлен Лагранжа:\n   L(x) = {lag_poly}")
+        F = get_divided_differences(nodes, y_nodes)
+        print_divided_differences_table(F, nodes)
+        new_poly = get_newton_poly_str(nodes, y_nodes, sym_x)
+        print(f"\n4. Интерполяционный многочлен Ньютона:\n   P(x) = {new_poly}")
+        val_lag = lagrange_interpolation(nodes, y_nodes, x_star)
+        val_new = newton_interpolation(nodes, y_nodes, x_star)
+        true_val = f(x_star)
+        print(f"\n5. Значение многочлена Лагранжа L(x*) = {val_lag:.8f}")
+        print(f"6. Значение многочлена Ньютона P(x*)  = {val_new:.8f}")
+        print(f"7. Точное значение функции f(x*)      = {true_val:.8f}")
+        th_err, M, omega, actual_err = estimate_error(nodes, x_star, df4, true_val, val_lag)
+        print("\n8. Погрешность интерполяции:")
+        print(f"   Фактическая: {actual_err:.4e}")
+        print(f"   Теоретическая оценка (по ф-ле 3.9): <= {th_err:.4e}")
+        diff_methods = abs(val_lag - val_new)
+        print(f"\n9. Разность между результатами (Лагранж - Ньютон): {diff_methods:.4e}")
+        print("\nПостроение графика...")
+    plot_results(f, nodes_a, prepare_tables(f, nodes_a), x_star, expr)
 
 if __name__ == "__main__":
     main()
